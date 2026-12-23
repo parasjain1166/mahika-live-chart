@@ -1,1 +1,6 @@
-{"notes":"OpenAlgo Charts + Market Replay + strategy backtesting","sha256":"682ccda11a5f090565a3084473b17d31625b2fc346339f57bf0623437be1646f","url":"https://raw.githubusercontent.com/parasjain1166/mahika-live-chart/main/MahikaLiveChart.py","version":"2.1.0"}
+{
+  "version": "2.2.0",
+  "url": "https://raw.githubusercontent.com/parasjain1166/mahika-live-chart/main/MahikaLiveChart.py",
+  "sha256": "f9a084e07bfabfda5bea4dc5a161a5c8e0bdaf8124d762989a4e83dee5c7b1f3",
+  "notes": "TradingView-like drag/pinch/wheel movement, Cursor menu, direct Eraser, clean price labels, GTF Zone on/off fix; Trade Score panel stays"
+}

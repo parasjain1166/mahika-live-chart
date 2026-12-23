@@ -24,3 +24,11 @@ The chart checks `update.json` in this repo. When a newer version is
 published, clicking **Update** in the chart downloads it, verifies its
 SHA-256, keeps a hidden backup of the previous version, replaces the same
 file in place, and restarts. **Rollback** restores the backup.
+
+## v2.2.0
+
+TradingView-like cursor movement (drag left-right and up-down, pinch/wheel
+zoom at the cursor, >> Latest return), Cursor menu (Normal arrow / Crosshair /
+Dot / Horizontal / Vertical / Eraser), direct Eraser button, clean right price
+scale with small zone labels inside the chart, and a GTF Zone on/off fix.
+The GTF Trade Score panel stays below the chart.

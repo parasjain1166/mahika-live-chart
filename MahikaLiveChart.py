@@ -22,6 +22,13 @@ zone band and entry/SL/target lines for the selected stock.
   drawing rail, 113 indicators (SMA/EMA/VWAP included), market
   replay and a strategy backtest panel, all embedded inside this
   single file — no separate JS file, no CDN needed.
+- v2.2.0: TradingView-like cursor movement (drag left-right and
+  up-down, pinch/wheel zoom at the cursor, >> Latest return),
+  Cursor menu (Normal arrow / Crosshair / Dot / Horizontal /
+  Vertical / Eraser), direct Eraser button (click a drawing to
+  delete only it), clean right price scale (zone labels small at
+  the left inside the chart), GTF Zone on/off truly removes and
+  restores all zone lines. GTF Trade Score panel stays below.
 - ONE-FILE SYSTEM: this is the only chart file. Updates happen from
   the Update button inside the chart: the same file is replaced in
   place (SHA-256 verified, previous version kept as
@@ -43,7 +50,7 @@ from zoneinfo import ZoneInfo
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 SELF_PATH = os.path.abspath(__file__)
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 # Where the Update button looks for a newer version of THIS file.
 # Manifest JSON format: {"version": "2.0.1", "url": "https://.../MahikaLiveChart.py",
 #                        "sha256": "<hex sha256 of that file>", "notes": "what changed"}
@@ -7335,7 +7342,31 @@ button:hover{border-color:var(--accent)}button.on{background:var(--accent);color
 .up{color:var(--green)}.down{color:var(--red)}
 .bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:0 16px 8px}
 .bar .sep{width:1px;height:22px;background:var(--line);margin:0 4px}
-#chart{height:62vh;min-height:420px;margin:0 16px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+#chartWrap{position:relative;margin:0 16px}
+#chart{height:62vh;min-height:420px;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+#readout{margin:0 16px 6px;font-size:13px;color:var(--mut);min-height:18px}
+#readout b{color:var(--ink)}
+#cursorMenu{display:none;position:absolute;z-index:60;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.25);min-width:190px}
+#cursorMenu.show{display:block}
+#cursorMenu button{display:flex;width:100%;justify-content:space-between;gap:14px;border:0;background:transparent;text-align:left;padding:7px 9px;border-radius:7px}
+#cursorMenu button:hover{background:var(--bg)}
+#cursorMenu button.on{background:var(--accent);color:#fff}
+#cursorOverlay{position:absolute;inset:0;pointer-events:none;z-index:40;display:none}
+#cursorOverlay .cv{position:absolute;top:0;bottom:0;border-left:1px dashed #787b86}
+#cursorOverlay .ch{position:absolute;left:0;right:0;border-top:1px dashed #787b86}
+#cursorOverlay .cdot{position:absolute;width:9px;height:9px;border-radius:50%;background:#fff;border:2px solid var(--accent);transform:translate(-50%,-50%)}
+#cursorOverlay .cprice{position:absolute;right:2px;background:#131722;color:#fff;font-size:11px;padding:2px 6px;border-radius:3px;transform:translateY(-50%)}
+#latestBtn{position:absolute;right:74px;bottom:38px;z-index:50;display:none;background:#2a2e39;color:#fff;border-color:#363c4e;font-weight:700}
+#latestBtn.show{display:block}
+#chartWrap.cur-arrow #chart, #chartWrap.cur-arrow #chart *{cursor:grab!important}
+#chartWrap.cur-arrow.dragging #chart, #chartWrap.cur-arrow.dragging #chart *{cursor:grabbing!important}
+#chartWrap.cur-cross #chart, #chartWrap.cur-cross #chart *,
+#chartWrap.cur-dot #chart, #chartWrap.cur-dot #chart *,
+#chartWrap.cur-horizontal #chart, #chartWrap.cur-horizontal #chart *,
+#chartWrap.cur-vertical #chart, #chartWrap.cur-vertical #chart *{cursor:crosshair!important}
+#chartWrap.cur-eraser #chart, #chartWrap.cur-eraser #chart *{cursor:pointer!important}
+#chartWrap:fullscreen{background:var(--bg);margin:0}
+#chartWrap:fullscreen #chart{height:100vh;border:0;border-radius:0}
 .panel{margin:10px 16px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:14px}
 .panel h2{font-size:15px;margin:0 0 8px}
 table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid var(--line);padding:5px 7px;text-align:right}
@@ -7365,6 +7396,11 @@ input[type=range]{flex:1;min-width:140px}
   <button data-ind="vwap">VWAP</button>
   <span class="mut">(more in the chart's Indicators button — SMA is there too)</span>
   <span class="sep"></span>
+  <span style="position:relative">
+    <button id="cursorBtn" title="Cursor options">↖ Cursor</button>
+    <span id="cursorMenu" role="menu" aria-label="Cursor options"></span>
+  </span>
+  <button id="eraserBtn" title="Eraser: click a drawing to delete only it">⌫ Eraser</button>
   <button id="zoneBtn" class="on">GTF Zone: on</button>
   <button id="themeBtn">🌙 Theme</button>
   <button id="fsBtn">⛶ Full screen</button>
@@ -7386,7 +7422,12 @@ input[type=range]{flex:1;min-width:140px}
   <span class="mut" id="rpInfo"></span>
   <button id="rpStop">✕ Exit replay</button>
 </div>
-<div id="chart"></div>
+<div id="readout">Move the cursor over a candle to see its OHLC.</div>
+<div id="chartWrap" class="cur-arrow">
+  <div id="chart"></div>
+  <div id="cursorOverlay"><div class="cv"></div><div class="ch"></div><div class="cdot"></div><div class="cprice"></div></div>
+  <button id="latestBtn" title="Return to the latest candle">&gt;&gt; Latest</button>
+</div>
 <div class="panel" id="zonePanel">Loading GTF zone…</div>
 <div class="panel" id="btPanel" style="display:none"></div>
 <div id="src"></div>
@@ -7454,8 +7495,14 @@ const widget=OAC.widget.createWidget('#chart',{
   feed, symbol:SYM, exchange:'NSE', interval:'15m',
   intervals:Object.keys(IV), theme:dark?'dark':'light',
   persist:true, mobile:'auto',
+  /* TradingView-like movement: drag time AND price, zoom at cursor.
+     (Widget defaults are horizontal-only pan + right-anchored zoom.) */
+  navigation:{mousePan:'both',panEnabled:true,zoomEnabled:true},
+  zoomAnchor:'cursor',
 });
 const chart=widget.chart;
+try{chart.setNavigationOptions({mousePan:'both',panEnabled:true,zoomEnabled:true});}catch(e){}
+try{chart.applyOptions({crosshairSnapToBar:true});}catch(e){}
 
 /* ---- quick indicators (SMA/EMA/VWAP) ---- */
 document.querySelectorAll('[data-ind]').forEach(b=>b.onclick=()=>{
@@ -7469,8 +7516,10 @@ document.querySelectorAll('[data-ind]').forEach(b=>b.onclick=()=>{
 /* ---- GTF zone price lines + Krishna/Arjuna labels ---- */
 let zoneLines=[],zoneOn=true,zoneData=null;
 function clearZoneLines(){
-  zoneLines.forEach(l=>{try{l.remove&&l.remove();}catch(e){}
-    try{chart.removePriceLine&&chart.removePriceLine(l);}catch(e){}});
+  /* OpenAlgo price lines are primitives: removal is
+     chart.removePrimitive(line). (v2.1.0 called non-existent
+     line.remove()/chart.removePriceLine(), so lines never left.) */
+  zoneLines.forEach(l=>{try{chart.removePrimitive(l);}catch(e){}});
   zoneLines=[];
 }
 function drawZone(){
@@ -7479,15 +7528,25 @@ function drawZone(){
   const z=zoneData.best, demand=z.type==='Demand';
   const main=demand?'Arjuna · daily LTF':'Duryodhan · daily LTF';
   const col=demand?'#089981':'#f23645';
-  const add=(price,color,label,badge,dashed)=>{try{
-    zoneLines.push(chart.addPriceLine({price,color,label,badge,
-      id:'gtf-'+label,lineWidth:2,lineStyle:dashed?'dashed':'solid'}));
+  /* Clean right axis: label:'' keeps only a small colour tick on the
+     price scale (no long text hiding prices); the name badge + small
+     leftLabel sit inside the chart at the left. Far HTF/target
+     lines are excluded from autoscale so they cannot squash the
+     candles; main zone/entry/SL still keep the zone in view. */
+  const add=(price,color,badge,leftLabel,dashed,noScale)=>{try{
+    const line=chart.addPriceLine({price,color,label:'',badge,leftLabel,
+      id:'gtf-'+badge+'-'+price,lineWidth:2,
+      lineStyle:dashed?'dashed':'solid'});
+    /* far HTF/target lines must not squash the candles; the main
+       zone/entry/SL still autoscale so the zone stays visible */
+    if(noScale)try{line.autoscaleInfo=()=>null;}catch(e){}
+    zoneLines.push(line);
   }catch(e){}};
-  add(z.proximal,col,main+' proximal '+z.proximal,demand?'ARJUNA':'DURYODHAN');
-  add(z.distal,col,main+' distal '+z.distal,'ZONE',true);
-  add(z.entry,'#2962ff','Entry '+z.entry,'E');
-  add(z.sl,'#f23645','SL '+z.sl,'SL',true);
-  add(z.target,'#089981','Target '+z.target,'T',true);
+  add(z.proximal,col,demand?'ARJUNA':'DURYODHAN','daily LTF');
+  add(z.distal,col,'ZONE','distal',true);
+  add(z.entry,'#2962ff','E','Entry');
+  add(z.sl,'#f23645','SL','Stop loss',true);
+  add(z.target,'#089981','T','Target',true,true);
   /* HTF support: Krishna separate below Arjuna (demand) /
      Karna separate above Duryodhan (supply); no overlap counted */
   const htf=(zoneData.htf_zones||[]).filter(h=>h.type===z.type &&
@@ -7496,8 +7555,8 @@ function drawZone(){
     .sort((a,b)=>demand? b.proximal-a.proximal : a.proximal-b.proximal)[0];
   if(htf){
     const name=demand?'Shri Krishna · weekly/monthly HTF':'Karna · weekly/monthly HTF';
-    add(htf.proximal,'#7e57c2',name+' '+htf.proximal,demand?'KRISHNA':'KARNA',true);
-    add(htf.distal,'#7e57c2',name+' distal '+htf.distal,'HTF',true);
+    add(htf.proximal,'#7e57c2',demand?'KRISHNA':'KARNA','weekly/monthly HTF',true,true);
+    add(htf.distal,'#7e57c2','HTF','distal',true,true);
     zoneData._htfLabel=name+' '+htf.distal+'–'+htf.proximal;
   } else zoneData._htfLabel=demand?'Arjuna alone · no Shri Krishna below'
                                    :'Duryodhan alone · no Karna above';
@@ -7537,11 +7596,137 @@ setInterval(()=>{ try{
   if(s&&s!==SYM&&symbols.some(x=>x.symbol===s)){SYM=s;$('symSel').value=s;loadZone();}
 }catch(e){} },1000);
 
+/* ---- Cursor option menu + direct Eraser + overlay + >> Latest ---- */
+const CURSORS=[
+  ['arrow','Normal arrow','↖'],['cross','Crosshair','＋'],
+  ['dot','Dot','●'],['horizontal','Horizontal','─'],
+  ['vertical','Vertical','│'],['eraser','Eraser','⌫']];
+let cursorMode='arrow';
+const wrap=$('chartWrap'),overlay=$('cursorOverlay');
+CURSORS.forEach(([id,name,icon])=>{
+  const b=document.createElement('button');
+  b.dataset.cursor=id;b.setAttribute('role','menuitem');
+  b.innerHTML='<span>'+name+'</span><span>'+icon+'</span>';
+  b.onclick=()=>{setCursorMode(id);$('cursorMenu').classList.remove('show');};
+  $('cursorMenu').appendChild(b);
+});
+$('cursorBtn').onclick=e=>{e.stopPropagation();
+  $('cursorMenu').classList.toggle('show');};
+document.addEventListener('click',e=>{
+  if(!$('cursorMenu').contains(e.target))
+    $('cursorMenu').classList.remove('show');});
+function setCursorMode(mode){
+  cursorMode=mode;
+  wrap.className='cur-'+mode+(wrap.classList.contains('dragging')?' dragging':'');
+  document.querySelectorAll('#cursorMenu button').forEach(b=>
+    b.classList.toggle('on',b.dataset.cursor===mode));
+  const cur=CURSORS.find(c=>c[0]===mode);
+  $('cursorBtn').textContent=cur[2]+' Cursor: '+cur[1];
+  $('cursorBtn').classList.toggle('on',mode!=='arrow');
+  $('eraserBtn').classList.toggle('on',mode==='eraser');
+  try{
+    if(mode==='eraser'){widget.draw.setEraser(true);}
+    else{
+      if(widget.draw.erasing())widget.draw.setEraser(false);
+      if(mode==='arrow')widget.draw.setTool(null);
+    }
+  }catch(e){}
+  if(mode==='arrow'||mode==='eraser')overlay.style.display='none';
+}
+$('eraserBtn').onclick=()=>
+  setCursorMode(cursorMode==='eraser'?'arrow':'eraser');
+try{chart.on('draw:eraser',e=>{
+  if(e&&e.active&&cursorMode!=='eraser')setCursorMode('eraser');
+  if(e&&!e.active&&cursorMode==='eraser')setCursorMode('arrow');
+});}catch(e){}
+try{chart.on('draw:tool',e=>{
+  /* a drawing tool from the rail takes over the cursor */
+  if(e&&e.tool)wrap.classList.remove('cur-arrow');
+  else if(cursorMode==='arrow')wrap.classList.add('cur-arrow');
+});}catch(e){}
+setCursorMode('arrow');
+
+/* overlay lines/dot + exact cursor price; X snaps to nearest candle */
+function chartCanvasRect(){
+  const c=wrap.querySelector('canvas');
+  return c?c.getBoundingClientRect():wrap.getBoundingClientRect();
+}
+wrap.addEventListener('pointermove',e=>{
+  if(cursorMode==='arrow'||cursorMode==='eraser')return;
+  const wr=wrap.getBoundingClientRect(),cr=chartCanvasRect();
+  let x=e.clientX-wr.left;const y=e.clientY-wr.top;
+  let price=null;
+  try{price=chart.coordinateToPrice(e.clientY-cr.top);}catch(err){}
+  try{
+    const t=chart.coordinateToTime(e.clientX-cr.left);
+    if(t&&lastBars.length){
+      let best=lastBars[0],bd=Infinity;
+      for(const b of lastBars){const d=Math.abs(b.time-t);
+        if(d<bd){bd=d;best=b;}}
+      const sx=chart.timeToCoordinate(best.time);
+      if(Number.isFinite(sx))x=(cr.left-wr.left)+sx;
+      showReadout(best,price);
+    }
+  }catch(err){}
+  overlay.style.display='block';
+  const cv=overlay.querySelector('.cv'),ch=overlay.querySelector('.ch'),
+        dt=overlay.querySelector('.cdot'),pr=overlay.querySelector('.cprice');
+  cv.style.display=(cursorMode==='cross'||cursorMode==='vertical')?'':'none';
+  ch.style.display=(cursorMode==='cross'||cursorMode==='horizontal')?'':'none';
+  dt.style.display=cursorMode==='dot'?'':'none';
+  cv.style.left=x+'px';ch.style.top=y+'px';
+  dt.style.left=x+'px';dt.style.top=y+'px';
+  if(price&&Number.isFinite(price)){
+    pr.style.display='';pr.style.top=y+'px';
+    pr.textContent=Number(price).toLocaleString('en-IN',
+      {minimumFractionDigits:2,maximumFractionDigits:2});
+  }else pr.style.display='none';
+});
+wrap.addEventListener('pointerleave',()=>{overlay.style.display='none';});
+wrap.addEventListener('pointerdown',()=>wrap.classList.add('dragging'));
+window.addEventListener('pointerup',()=>wrap.classList.remove('dragging'));
+
+/* OHLC readout follows the native crosshair (snapped to candle) */
+function showReadout(bar,price){
+  if(!bar)return;
+  const up=bar.close>=bar.open;
+  $('readout').innerHTML='<b>'+SYM+'</b> · O '+fmt(bar.open)+
+    ' H '+fmt(bar.high)+' L '+fmt(bar.low)+
+    ' C <b class="'+(up?'up':'down')+'">'+fmt(bar.close)+'</b>'+
+    (price&&Number.isFinite(price)?' · cursor '+fmt(price):'');
+}
+try{chart.subscribeCrosshairMove(e=>{
+  if(e&&e.bar)showReadout(e.bar,e.price);
+});}catch(e){}
+
+/* >> Latest: appears when panned away from the newest candle */
+function checkLatest(){
+  try{
+    const r=chart.getVisibleLogicalRange(),n=lastBars.length;
+    if(!r||!n)return;
+    $('latestBtn').classList.toggle('show',r.to<n-2||r.to>n+10);
+  }catch(e){}
+}
+try{chart.on('pan',checkLatest);chart.on('zoom',checkLatest);}catch(e){}
+setInterval(checkLatest,700);
+$('latestBtn').onclick=()=>{
+  try{chart.timeScale.setRightOffset(4);}catch(e){
+    try{const r=chart.getVisibleLogicalRange(),w=r.to-r.from,n=lastBars.length;
+      chart.setVisibleLogicalRange({from:n+4-w,to:n+4});}catch(err){}}
+  setTimeout(checkLatest,60);
+};
+
+/* small test/diagnostic hook (no keys, no data leaves the PC) */
+window.__mahika={chart,widget,
+  zoneLineCount:()=>zoneLines.length,
+  cursorMode:()=>cursorMode,setCursorMode,
+  zoneOn:()=>zoneOn};
+
 /* ---- theme / fullscreen / zone toggle ---- */
 $('themeBtn').onclick=()=>{dark=!dark;document.body.classList.toggle('dark',dark);
   localStorage.setItem('livechart-theme',dark?'dark':'light');
   try{widget.setTheme(dark?'dark':'light');}catch(e){}};
-$('fsBtn').onclick=()=>{const el=$('chart');
+$('fsBtn').onclick=()=>{const el=$('chartWrap');
   if(document.fullscreenElement)document.exitFullscreen();
   else el.requestFullscreen&&el.requestFullscreen();};
 $('zoneBtn').onclick=()=>{zoneOn=!zoneOn;
