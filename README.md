@@ -1,0 +1,26 @@
+# Mahika Live Chart
+
+One single file — `MahikaLiveChart.py` — is the whole chart. Download it once,
+keep it in one permanent folder, and future updates install themselves through
+the **Update** button inside the chart. No new zip, no new folder, no
+same-name confusion.
+
+## Run
+
+1. Put `MahikaLiveChart.py` in a permanent folder, e.g. `Documents\MahikaLiveChart`.
+2. Put your `.env` file in the **same folder**, beside the chart file.
+3. Run: `python MahikaLiveChart.py`
+4. The chart opens at `http://localhost:8001`.
+
+## Your keys stay on your PC
+
+Broker API keys live only in your local `.env` file. They are never in this
+repository and must never be committed here. **Never commit keys, tokens, or
+your `.env` file.**
+
+## Updates
+
+The chart checks `update.json` in this repo. When a newer version is
+published, clicking **Update** in the chart downloads it, verifies its
+SHA-256, keeps a hidden backup of the previous version, replaces the same
+file in place, and restarts. **Rollback** restores the backup.
