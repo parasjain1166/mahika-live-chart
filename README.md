@@ -39,3 +39,13 @@ Fixes the Windows updater backup permission error when an old
 `MahikaLiveChart.py.bak` is read-only or hidden. Includes all v2.2.0
 cursor movement, Cursor menu, Eraser, clean price labels, and GTF Zone
 on/off changes.
+
+## v2.2.2
+
+Fixes the real-browser drag/cursor bug: persisted OpenAlgo widget
+navigation could restore over the host settings and disable pan, and
+Normal arrow mode showed a grab/crosshair instead of the OS arrow.
+Navigation is now re-applied after restore and on pointerdown,
+Normal arrow uses the default arrow cursor with native crosshair
+lines hidden, and drag works left-right and up-down. Includes the
+v2.2.1 updater permission fix.

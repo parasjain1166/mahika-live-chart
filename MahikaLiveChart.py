@@ -22,7 +22,9 @@ zone band and entry/SL/target lines for the selected stock.
   drawing rail, 113 indicators (SMA/EMA/VWAP included), market
   replay and a strategy backtest panel, all embedded inside this
   single file — no separate JS file, no CDN needed.
-- v2.2.1: updater backup permission fix for Windows read-only/hidden
+- v2.2.2: real-browser drag/cursor fix (persisted widget navigation
+  no longer overrides pan; Normal arrow is the OS arrow with native
+  crosshair lines hidden). v2.2.1: updater backup permission fix for Windows read-only/hidden
   .bak files. v2.2.0: TradingView-like cursor movement (drag left-right and
   up-down, pinch/wheel zoom at the cursor, >> Latest return),
   Cursor menu (Normal arrow / Crosshair / Dot / Horizontal /
@@ -51,7 +53,7 @@ from zoneinfo import ZoneInfo
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 SELF_PATH = os.path.abspath(__file__)
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 # Where the Update button looks for a newer version of THIS file.
 # Manifest JSON format: {"version": "2.0.1", "url": "https://.../MahikaLiveChart.py",
 #                        "sha256": "<hex sha256 of that file>", "notes": "what changed"}
@@ -7359,8 +7361,8 @@ button:hover{border-color:var(--accent)}button.on{background:var(--accent);color
 #cursorOverlay .cprice{position:absolute;right:2px;background:#131722;color:#fff;font-size:11px;padding:2px 6px;border-radius:3px;transform:translateY(-50%)}
 #latestBtn{position:absolute;right:74px;bottom:38px;z-index:50;display:none;background:#2a2e39;color:#fff;border-color:#363c4e;font-weight:700}
 #latestBtn.show{display:block}
-#chartWrap.cur-arrow #chart, #chartWrap.cur-arrow #chart *{cursor:grab!important}
-#chartWrap.cur-arrow.dragging #chart, #chartWrap.cur-arrow.dragging #chart *{cursor:grabbing!important}
+#chartWrap.cur-arrow #chart, #chartWrap.cur-arrow #chart *{cursor:default!important}
+#chartWrap.cur-arrow.dragging #chart, #chartWrap.cur-arrow.dragging #chart *{cursor:default!important}
 #chartWrap.cur-cross #chart, #chartWrap.cur-cross #chart *,
 #chartWrap.cur-dot #chart, #chartWrap.cur-dot #chart *,
 #chartWrap.cur-horizontal #chart, #chartWrap.cur-horizontal #chart *,
@@ -7502,8 +7504,16 @@ const widget=OAC.widget.createWidget('#chart',{
   zoomAnchor:'cursor',
 });
 const chart=widget.chart;
-try{chart.setNavigationOptions({mousePan:'both',panEnabled:true,zoomEnabled:true});}catch(e){}
-try{chart.applyOptions({crosshairSnapToBar:true});}catch(e){}
+/* Persisted widget state is restored asynchronously (IndexedDB) and
+   can overwrite navigation set immediately after createWidget() —
+   Paras's real browser had panEnabled/mousePan restored over the
+   v2.2 settings, so drag did nothing. Re-apply after restore/ready
+   and again on pointerdown capture (see cursor section). */
+function enforceMovement(){
+  try{chart.setNavigationOptions({mousePan:'both',panEnabled:true,zoomEnabled:true});}catch(e){}
+  try{chart.applyOptions({crosshairSnapToBar:true});}catch(e){}
+}
+enforceMovement();
 
 /* ---- quick indicators (SMA/EMA/VWAP) ---- */
 document.querySelectorAll('[data-ind]').forEach(b=>b.onclick=()=>{
@@ -7603,6 +7613,22 @@ const CURSORS=[
   ['dot','Dot','●'],['horizontal','Horizontal','─'],
   ['vertical','Vertical','│'],['eraser','Eraser','⌫']];
 let cursorMode='arrow';
+let drawingToolActive=false,hostToolChange=false;
+function applyCrosshairVisibility(){
+  /* Native crosshair lines: hidden in Normal-arrow/Eraser modes,
+     visible in Crosshair/Dot/Horizontal/Vertical modes. The host
+     overlay draws the mode-specific lines/dot. */
+  const hide=(cursorMode==='arrow'||cursorMode==='eraser');
+  try{chart.setCanvasOptions({crosshair:{color:hide?'rgba(0,0,0,0)':'#787b86'}});}catch(e){}
+}
+function clearToolForArrow(){
+  hostToolChange=true;
+  try{
+    if(widget.draw.erasing())widget.draw.setEraser(false);
+    widget.draw.setTool(null);
+  }catch(e){}
+  hostToolChange=false;drawingToolActive=false;
+}
 const wrap=$('chartWrap'),overlay=$('cursorOverlay');
 CURSORS.forEach(([id,name,icon])=>{
   const b=document.createElement('button');
@@ -7625,27 +7651,56 @@ function setCursorMode(mode){
   $('cursorBtn').textContent=cur[2]+' Cursor: '+cur[1];
   $('cursorBtn').classList.toggle('on',mode!=='arrow');
   $('eraserBtn').classList.toggle('on',mode==='eraser');
+  drawingToolActive=false;
   try{
-    if(mode==='eraser'){widget.draw.setEraser(true);}
-    else{
-      if(widget.draw.erasing())widget.draw.setEraser(false);
-      if(mode==='arrow')widget.draw.setTool(null);
-    }
-  }catch(e){}
+    if(mode==='eraser'){hostToolChange=true;widget.draw.setEraser(true);hostToolChange=false;}
+    else if(mode==='arrow')clearToolForArrow();
+    else if(widget.draw.erasing()){hostToolChange=true;widget.draw.setEraser(false);hostToolChange=false;}
+  }catch(e){hostToolChange=false;}
+  enforceMovement();applyCrosshairVisibility();
   if(mode==='arrow'||mode==='eraser')overlay.style.display='none';
 }
 $('eraserBtn').onclick=()=>
   setCursorMode(cursorMode==='eraser'?'arrow':'eraser');
 try{chart.on('draw:eraser',e=>{
+  if(hostToolChange)return;
   if(e&&e.active&&cursorMode!=='eraser')setCursorMode('eraser');
   if(e&&!e.active&&cursorMode==='eraser')setCursorMode('arrow');
 });}catch(e){}
 try{chart.on('draw:tool',e=>{
-  /* a drawing tool from the rail takes over the cursor */
-  if(e&&e.tool)wrap.classList.remove('cur-arrow');
+  if(hostToolChange)return;
+  /* a drawing tool chosen from the rail takes over the cursor and
+     must not be cleared by the arrow-mode pointerdown guard */
+  drawingToolActive=!!(e&&e.tool);
+  if(drawingToolActive)wrap.classList.remove('cur-arrow');
   else if(cursorMode==='arrow')wrap.classList.add('cur-arrow');
 });}catch(e){}
 setCursorMode('arrow');
+/* After async persisted-state restore, navigation/canvas/tool state
+   may have been overwritten: re-assert movement + cursor mode. */
+function reassertAfterRestore(){
+  enforceMovement();
+  if(cursorMode==='arrow')clearToolForArrow();
+  applyCrosshairVisibility();
+  if(cursorMode==='arrow')wrap.classList.add('cur-arrow');
+}
+try{chart.on('state:restore:end',reassertAfterRestore);}catch(e){}
+try{if(widget.ready&&widget.ready.then)widget.ready.then(reassertAfterRestore);}catch(e){}
+setTimeout(reassertAfterRestore,350);
+setTimeout(reassertAfterRestore,1200);
+/* Last line of defence, in capture phase before the widget sees the
+   press: in arrow/cursor modes (not eraser, not a rail drawing
+   tool) guarantee pan is enabled and no stale tool intercepts. */
+wrap.addEventListener('pointerdown',e=>{
+  if(e.button!==0&&e.pointerType==='mouse')return;
+  if(cursorMode==='eraser'||drawingToolActive)return;
+  enforceMovement();applyCrosshairVisibility();
+  if(cursorMode==='arrow'){
+    try{
+      if(widget.draw.erasing()||widget.draw.activeTool())clearToolForArrow();
+    }catch(err){}
+  }
+},true);
 
 /* overlay lines/dot + exact cursor price; X snaps to nearest candle */
 function chartCanvasRect(){
@@ -7726,7 +7781,7 @@ window.__mahika={chart,widget,
 /* ---- theme / fullscreen / zone toggle ---- */
 $('themeBtn').onclick=()=>{dark=!dark;document.body.classList.toggle('dark',dark);
   localStorage.setItem('livechart-theme',dark?'dark':'light');
-  try{widget.setTheme(dark?'dark':'light');}catch(e){}};
+  try{widget.setTheme(dark?'dark':'light');}catch(e){} applyCrosshairVisibility();enforceMovement();};
 $('fsBtn').onclick=()=>{const el=$('chartWrap');
   if(document.fullscreenElement)document.exitFullscreen();
   else el.requestFullscreen&&el.requestFullscreen();};

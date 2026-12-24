@@ -1,6 +1,6 @@
 {
-  "version": "2.2.1",
+  "version": "2.2.2",
   "url": "https://raw.githubusercontent.com/parasjain1166/mahika-live-chart/main/MahikaLiveChart.py",
-  "sha256": "fd3929e31a457d934d6ed882bba615d9b96953bbaaaf8a7b14147260a9649997",
-  "notes": "Fix Windows updater backup permission error (read-only/hidden .bak); includes v2.2 cursor movement, Cursor menu, Eraser, clean labels, zone on/off fix"
+  "sha256": "462f493c2c6713ea9f83cf85f6af93aac1ea27a16e5eec86ae2360fef735b578",
+  "notes": "Fix real-browser chart drag and Normal arrow cursor: persisted widget navigation no longer overrides pan, native crosshair hidden in arrow mode; includes v2.2.1 updater permission fix"
 }
