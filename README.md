@@ -49,3 +49,13 @@ Navigation is now re-applied after restore and on pointerdown,
 Normal arrow uses the default arrow cursor with native crosshair
 lines hidden, and drag works left-right and up-down. Includes the
 v2.2.1 updater permission fix.
+
+## v2.2.3
+
+Zone labels no longer overlap or compress. Each zone line carries
+at most one compact label (Arjuna/Duryodhan daily LTF,
+Krishna/Karna HTF, Entry, SL, Target, distal), and when two lines
+are closer than a label-height on screen their labels merge into a
+single label (for example "DURYODHAN LTF + Entry") instead of
+sitting on top of each other. Labels re-cluster automatically on
+pan, zoom and resize. Includes the v2.2.2 drag/cursor fix.

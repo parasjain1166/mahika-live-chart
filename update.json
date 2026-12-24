@@ -1,6 +1,6 @@
 {
-  "version": "2.2.2",
+  "version": "2.2.3",
   "url": "https://raw.githubusercontent.com/parasjain1166/mahika-live-chart/main/MahikaLiveChart.py",
-  "sha256": "462f493c2c6713ea9f83cf85f6af93aac1ea27a16e5eec86ae2360fef735b578",
-  "notes": "Fix real-browser chart drag and Normal arrow cursor: persisted widget navigation no longer overrides pan, native crosshair hidden in arrow mode; includes v2.2.1 updater permission fix"
+  "sha256": "7b7c3d662685ed7fdcb6831479ec948a25a341a1c24011afd45c0d0158480877",
+  "notes": "Zone labels de-overlapped: one compact label per line, labels of lines closer than a label-height merge into one (e.g. DURYODHAN LTF + Entry), re-clustered on pan/zoom/resize; includes v2.2.2 drag/cursor fix"
 }
