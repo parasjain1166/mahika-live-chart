@@ -22,7 +22,8 @@ zone band and entry/SL/target lines for the selected stock.
   drawing rail, 113 indicators (SMA/EMA/VWAP included), market
   replay and a strategy backtest panel, all embedded inside this
   single file — no separate JS file, no CDN needed.
-- v2.2.0: TradingView-like cursor movement (drag left-right and
+- v2.2.1: updater backup permission fix for Windows read-only/hidden
+  .bak files. v2.2.0: TradingView-like cursor movement (drag left-right and
   up-down, pinch/wheel zoom at the cursor, >> Latest return),
   Cursor menu (Normal arrow / Crosshair / Dot / Horizontal /
   Vertical / Eraser), direct Eraser button (click a drawing to
@@ -50,7 +51,7 @@ from zoneinfo import ZoneInfo
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 SELF_PATH = os.path.abspath(__file__)
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 # Where the Update button looks for a newer version of THIS file.
 # Manifest JSON format: {"version": "2.0.1", "url": "https://.../MahikaLiveChart.py",
 #                        "sha256": "<hex sha256 of that file>", "notes": "what changed"}
@@ -7874,20 +7875,66 @@ def check_update():
             "update_available": _ver_tuple(latest) > _ver_tuple(VERSION)}
 
 def _set_hidden(path):
-    """Best-effort: hide the backup file on Windows."""
+    """Best-effort: hide the backup file on Windows (hidden only,
+    never read-only, so the next update can replace it)."""
     try:
         import ctypes
         ctypes.windll.kernel32.SetFileAttributesW(path, 0x02)  # FILE_ATTRIBUTE_HIDDEN
     except Exception:
         pass
 
+def _clear_readonly(path):
+    """Best-effort: make an existing file writable/replaceable.
+    Windows can refuse to overwrite a read-only (or read-only+hidden)
+    backup with Errno 13, so clear that before touching it."""
+    if not os.path.exists(path):
+        return
+    try:
+        os.chmod(path, os.stat(path).st_mode | 0o200)  # owner write
+    except Exception:
+        pass
+    try:
+        import ctypes
+        # FILE_ATTRIBUTE_NORMAL clears read-only/hidden before replace.
+        ctypes.windll.kernel32.SetFileAttributesW(path, 0x80)
+    except Exception:
+        pass
+
+def _remove_if_exists(path):
+    if os.path.exists(path):
+        _clear_readonly(path)
+        os.remove(path)
+
+def _write_backup():
+    """Save the current file as the rollback backup without copying
+    read-only permission bits from it or tripping over an old
+    read-only/hidden backup."""
+    _remove_if_exists(BACKUP_PATH)
+    shutil.copyfile(SELF_PATH, BACKUP_PATH)  # data only, not permissions
+    _clear_readonly(BACKUP_PATH)
+    try:
+        os.chmod(BACKUP_PATH, 0o644)
+    except Exception:
+        pass
+    _set_hidden(BACKUP_PATH)
+
 def _atomic_replace(path, data):
     tmp = path + ".tmp-update"
-    with open(tmp, "wb") as f:
-        f.write(data)
-        f.flush()
-        os.fsync(f.fileno())
-    os.replace(tmp, path)
+    _remove_if_exists(tmp)
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        _clear_readonly(tmp)
+        _clear_readonly(path)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            _remove_if_exists(tmp)
+        except Exception:
+            pass
+        raise
 
 def _schedule_restart():
     def _restart():
@@ -7916,9 +7963,15 @@ def apply_update():
     except Exception:
         return {"error": "Update refused: downloaded file is not valid Python. "
                          "Nothing was changed."}
-    shutil.copy2(SELF_PATH, BACKUP_PATH)   # previous version, for Rollback
-    _set_hidden(BACKUP_PATH)
-    _atomic_replace(SELF_PATH, data)       # same file, upgraded in place
+    try:
+        _write_backup()                    # previous version, for Rollback
+        _atomic_replace(SELF_PATH, data)   # same file, upgraded in place
+    except OSError as e:
+        return {"error": "Update could not write beside the chart file (" + str(e) + "). "
+                         "Move MahikaLiveChart.py and .env to Documents\\MahikaLiveChart, "
+                         "delete MahikaLiveChart.py.bak if it is there, clear Read-only "
+                         "on the chart file, then click Update again. "
+                         "The current chart was not changed."}
     _schedule_restart()
     return {"ok": True, "version": info["latest"], "restarting": True}
 
@@ -7931,7 +7984,13 @@ def rollback_update():
         compile(data.decode("utf-8"), SELF_PATH, "exec")
     except Exception:
         return {"error": "Backup file is not valid Python — rollback refused."}
-    _atomic_replace(SELF_PATH, data)
+    try:
+        _atomic_replace(SELF_PATH, data)
+    except OSError as e:
+        return {"error": "Rollback could not write beside the chart file (" + str(e) + "). "
+                         "Move MahikaLiveChart.py and .env to Documents\\MahikaLiveChart, "
+                         "clear Read-only on the chart file, then try Rollback again. "
+                         "The current chart was not changed."}
     _schedule_restart()
     return {"ok": True, "restarting": True}
 

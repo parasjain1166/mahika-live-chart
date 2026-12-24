@@ -32,3 +32,10 @@ zoom at the cursor, >> Latest return), Cursor menu (Normal arrow / Crosshair /
 Dot / Horizontal / Vertical / Eraser), direct Eraser button, clean right price
 scale with small zone labels inside the chart, and a GTF Zone on/off fix.
 The GTF Trade Score panel stays below the chart.
+
+## v2.2.1
+
+Fixes the Windows updater backup permission error when an old
+`MahikaLiveChart.py.bak` is read-only or hidden. Includes all v2.2.0
+cursor movement, Cursor menu, Eraser, clean price labels, and GTF Zone
+on/off changes.

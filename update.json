@@ -1,6 +1,6 @@
 {
-  "version": "2.2.0",
+  "version": "2.2.1",
   "url": "https://raw.githubusercontent.com/parasjain1166/mahika-live-chart/main/MahikaLiveChart.py",
-  "sha256": "f9a084e07bfabfda5bea4dc5a161a5c8e0bdaf8124d762989a4e83dee5c7b1f3",
-  "notes": "TradingView-like drag/pinch/wheel movement, Cursor menu, direct Eraser, clean price labels, GTF Zone on/off fix; Trade Score panel stays"
+  "sha256": "fd3929e31a457d934d6ed882bba615d9b96953bbaaaf8a7b14147260a9649997",
+  "notes": "Fix Windows updater backup permission error (read-only/hidden .bak); includes v2.2 cursor movement, Cursor menu, Eraser, clean labels, zone on/off fix"
 }
