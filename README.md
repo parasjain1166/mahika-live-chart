@@ -59,3 +59,13 @@ are closer than a label-height on screen their labels merge into a
 single label (for example "DURYODHAN LTF + Entry") instead of
 sitting on top of each other. Labels re-cluster automatically on
 pan, zoom and resize. Includes the v2.2.2 drag/cursor fix.
+
+## v2.2.4
+
+Zone colour-line system: no long name labels on chart lines, only
+tiny P (proximal) / D (distal) / E (entry) / SL / T (target) marks.
+HTF Krishna/Karna lines are orange dashed, Arjuna purple, demand
+distal green, Duryodhan red, entry blue, SL white dashed, target
+green dashed. Marks of lines too close together merge (e.g. P+E).
+Full names and details stay in the GTF Trade Score panel below.
+Includes the v2.2.3 label de-overlap and v2.2.2 drag/cursor fix.

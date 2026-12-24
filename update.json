@@ -1,6 +1,1 @@
-{
-  "version": "2.2.3",
-  "url": "https://raw.githubusercontent.com/parasjain1166/mahika-live-chart/main/MahikaLiveChart.py",
-  "sha256": "7b7c3d662685ed7fdcb6831479ec948a25a341a1c24011afd45c0d0158480877",
-  "notes": "Zone labels de-overlapped: one compact label per line, labels of lines closer than a label-height merge into one (e.g. DURYODHAN LTF + Entry), re-clustered on pan/zoom/resize; includes v2.2.2 drag/cursor fix"
-}
+{"notes":"Zone colour-line system: no long name labels on chart lines, tiny P/D/E/SL/T marks only; HTF orange dashed, Arjuna purple, demand distal green, Duryodhan red, entry blue, SL white dashed, target green dashed; close marks merge (P+E); includes v2.2.3/v2.2.2 fixes","sha256":"8a0fc5337ac9bc0f69c9911e04ac226ce8a5a66a3f527afaecfcc5354382d40c","url":"https://raw.githubusercontent.com/parasjain1166/mahika-live-chart/main/MahikaLiveChart.py","version":"2.2.4"}

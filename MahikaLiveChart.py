@@ -22,9 +22,13 @@ zone band and entry/SL/target lines for the selected stock.
   drawing rail, 113 indicators (SMA/EMA/VWAP included), market
   replay and a strategy backtest panel, all embedded inside this
   single file — no separate JS file, no CDN needed.
-- v2.2.3: zone labels de-overlapped (one compact label per line;
-  labels whose lines are within a label-height in pixels merge into
-  a single label, re-clustered on pan/zoom/resize). v2.2.2:
+- v2.2.4: zone colour-line system (Paras-approved): no long name
+  labels on chart lines; tiny P/D/E/SL/T marks only. HTF
+  Krishna/Karna lines orange dashed, Arjuna purple, demand distal
+  green, Duryodhan red, entry blue, SL white dashed, target green
+  dashed; close marks merge (e.g. P+E). Full names stay in the
+  GTF Trade Score panel below. v2.2.3: zone labels de-overlapped.
+  v2.2.2:
   real-browser drag/cursor fix (persisted widget navigation
   no longer overrides pan; Normal arrow is the OS arrow with native
   crosshair lines hidden). v2.2.1: updater backup permission fix for Windows read-only/hidden
@@ -56,7 +60,7 @@ from zoneinfo import ZoneInfo
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 SELF_PATH = os.path.abspath(__file__)
-VERSION = "2.2.3"
+VERSION = "2.2.4"
 # Where the Update button looks for a newer version of THIS file.
 # Manifest JSON format: {"version": "2.0.1", "url": "https://.../MahikaLiveChart.py",
 #                        "sha256": "<hex sha256 of that file>", "notes": "what changed"}
@@ -7527,7 +7531,7 @@ document.querySelectorAll('[data-ind]').forEach(b=>b.onclick=()=>{
   }catch(e){ alert('Indicator could not be added: '+e.message); }
 });
 
-/* ---- GTF zone price lines + Krishna/Arjuna labels ---- */
+/* ---- GTF zone colour lines + tiny P/D/E/SL/T marks ---- */
 let zoneLines=[],zoneLineSpecs=[],zoneOn=true,zoneData=null;
 function clearZoneLines(){
   /* OpenAlgo price lines are primitives: removal is
@@ -7536,14 +7540,13 @@ function clearZoneLines(){
   zoneLines.forEach(l=>{try{chart.removePrimitive(l);}catch(e){}});
   zoneLines=[];zoneLineSpecs=[];
 }
-/* One compact label per line, never badge+leftLabel duplication.
-   OpenAlgo label pills are 18px tall, so any two labelled lines
-   closer than ~21px on screen would collide (Paras's photo: Entry
-   pill sat on the Duryodhan pill). Lines that close are clustered
-   by their actual pixel Y and share ONE merged label on the
-   highest-priority line of the cluster; the other lines keep their
-   line but no label. Re-clustered on pan/zoom/resize because pixel
-   distances change with the price scale. */
+/* Tiny marks only (P/D/E/SL/T), no long name labels on lines.
+   OpenAlgo badge pills are 18px tall, so marks closer than ~21px
+   on screen would collide. Lines that close are clustered by
+   pixel Y and share ONE merged mark (e.g. P+E) on the
+   highest-priority line; other lines keep their line, no mark.
+   Re-clustered on pan/zoom/resize. Full Krishna/Arjuna/Karna/
+   Duryodhan names stay in the GTF panel below the chart. */
 const ZONE_LABEL_MIN_GAP=21;
 let zoneLabelQueued=false;
 function layoutZoneLabels(){
@@ -7567,8 +7570,8 @@ function layoutZoneLabels(){
   clusters.forEach(cl=>{
     const anchor=cl.slice().sort((a,b)=>b.priority-a.priority)[0];
     const parts=cl.slice().sort((a,b)=>a.order-b.order)
-      .map(i=>cl.length>1?i.short:i.label);
-    labelByKey[anchor.key]=parts.join(' + ');
+      .map(i=>i.mark);
+    labelByKey[anchor.key]=parts.join('+');
   });
   zoneLineSpecs.forEach(s=>{
     const want=labelByKey[s.key]||'';
@@ -7595,28 +7598,32 @@ function drawZone(){
   clearZoneLines();
   if(!zoneOn||!zoneData||!zoneData.best) return;
   const z=zoneData.best, demand=z.type==='Demand';
-  const col=demand?'#089981':'#f23645';
-  const mainName=demand?'ARJUNA':'DURYODHAN';
-  const htfName=demand?'KRISHNA':'KARNA';
-  /* Clean right axis: label:'' keeps only a small colour tick on the
-     price scale (no long text hiding prices). Exactly one compact
-     badge label per line (assigned by layoutZoneLabels, which merges
-     labels of lines that are too close in pixels). Far HTF/target
-     lines are excluded from autoscale so they cannot squash the
-     candles; main zone/entry/SL still keep the zone in view. */
-  const add=(key,price,color,label,short,order,priority,dashed,noScale)=>{try{
+  /* Paras-approved colours: Arjuna purple / Duryodhan red,
+     demand distal green, HTF orange, entry blue, SL white,
+     target green. SL is light grey in light theme so the
+     white-ish line stays visible. */
+  const mainCol=demand?'#9c27b0':'#f23645';
+  const distalCol=demand?'#089981':'#f23645';
+  const slCol=dark?'#ffffff':'#9e9e9e';
+  /* Clean right axis: label:'' keeps only a small colour tick on
+     the price scale (no text hiding prices). One tiny badge mark
+     per line (P/D/E/SL/T), merged by layoutZoneLabels when lines
+     are too close in pixels. Far HTF/target lines are excluded
+     from autoscale so they cannot squash candles; main
+     zone/entry/SL still keep the zone in view. */
+  const add=(key,price,color,mark,order,priority,dashed,noScale)=>{try{
     const line=chart.addPriceLine({price,color,label:'',leftLabel:'',
       id:'gtf-'+key+'-'+price,lineWidth:2,
       lineStyle:dashed?'dashed':'solid'});
     if(noScale)try{line.autoscaleInfo=()=>null;}catch(e){}
     zoneLines.push(line);
-    zoneLineSpecs.push({key,price,label,short,order,priority,line,shownLabel:null});
+    zoneLineSpecs.push({key,price,color,mark,order,priority,line,shownLabel:null});
   }catch(e){}};
-  add('main',z.proximal,col,mainName+' · daily LTF',mainName+' LTF',0,100);
-  add('distal',z.distal,col,'Zone distal','Dist',5,50,true);
-  add('entry',z.entry,'#2962ff','Entry','Entry',2,80);
-  add('sl',z.sl,'#f23645','SL','SL',3,70,true);
-  add('target',z.target,'#089981','Target','Target',4,60,true,true);
+  add('main',z.proximal,mainCol,'P',0,100);
+  add('distal',z.distal,distalCol,'D',5,50);
+  add('entry',z.entry,'#2962ff','E',2,80);
+  add('sl',z.sl,slCol,'SL',3,70,true);
+  add('target',z.target,'#089981','T',4,60,true,true);
   /* HTF support: Krishna separate below Arjuna (demand) /
      Karna separate above Duryodhan (supply); no overlap counted */
   const htf=(zoneData.htf_zones||[]).filter(h=>h.type===z.type &&
@@ -7625,8 +7632,8 @@ function drawZone(){
     .sort((a,b)=>demand? b.proximal-a.proximal : a.proximal-b.proximal)[0];
   if(htf){
     const name=demand?'Shri Krishna · weekly/monthly HTF':'Karna · weekly/monthly HTF';
-    add('htf',htf.proximal,'#7e57c2',htfName+' · HTF',htfName+' HTF',1,90,true,true);
-    add('htfDistal',htf.distal,'#7e57c2','HTF distal','HTF dist',6,40,true,true);
+    add('htf',htf.proximal,'#ff9800','P',1,90,true,true);
+    add('htfDistal',htf.distal,'#ff9800','D',6,40,true,true);
     zoneData._htfLabel=name+' '+htf.distal+'–'+htf.proximal;
   } else zoneData._htfLabel=demand?'Arjuna alone · no Shri Krishna below'
                                    :'Duryodhan alone · no Karna above';
@@ -7838,6 +7845,7 @@ $('latestBtn').onclick=()=>{
 window.__mahika={chart,widget,
   zoneLineCount:()=>zoneLines.length,
   zoneLabels:()=>zoneLineSpecs.map(s=>({key:s.key,price:s.price,
+    color:s.color,mark:s.mark,
     label:s.shownLabel,y:(()=>{try{return chart.priceToCoordinate(s.price);}catch(e){return null;}})()})),
   cursorMode:()=>cursorMode,setCursorMode,
   zoneOn:()=>zoneOn};
@@ -7845,7 +7853,7 @@ window.__mahika={chart,widget,
 /* ---- theme / fullscreen / zone toggle ---- */
 $('themeBtn').onclick=()=>{dark=!dark;document.body.classList.toggle('dark',dark);
   localStorage.setItem('livechart-theme',dark?'dark':'light');
-  try{widget.setTheme(dark?'dark':'light');}catch(e){} applyCrosshairVisibility();enforceMovement();};
+  try{widget.setTheme(dark?'dark':'light');}catch(e){} applyCrosshairVisibility();enforceMovement();drawZone();};
 $('fsBtn').onclick=()=>{const el=$('chartWrap');
   if(document.fullscreenElement)document.exitFullscreen();
   else el.requestFullscreen&&el.requestFullscreen();};
